@@ -500,3 +500,28 @@ class Database:
         rows = [dict(zip(columns, row)) for row in cursor.fetchall()]
         self.__close()
         return rows
+
+    def get_all_tables(self):
+        try:
+            if not self.db_open:
+                self.__open()
+            self.cursor.execute("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%';")
+            tables = [row[0] for row in self.cursor.fetchall()]
+            self.__close()
+            return tables
+        except Exception as e:
+            lg(f"{type(e).__name__} - {e}")
+            return []
+
+    def get_table_data(self, table_name):
+        try:
+            if not self.db_open:
+                self.__open()
+            self.cursor.execute(f"SELECT * FROM {table_name}")
+            columns = [description[0] for description in self.cursor.description]
+            rows = self.cursor.fetchall()
+            self.__close()
+            return columns, rows
+        except Exception as e:
+            lg(f"{type(e).__name__} - {e}")
+            return [], []
