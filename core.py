@@ -1905,38 +1905,72 @@ class Core:
     @method_logger
     def coreSearchSwitchesIPsDatabase(self):
         self.ter_cls()
-        dt = self.get_datetime()
+        col_widths = [4, 16, 18, 16, 22, 19]
+        headers = ["#", "IP Address", "MAC Address", "Switch IP", "Port", "Updated"]
+        center_align_cols = {0}
+        sep_line = "+" + "+".join("-" * (w + 2) for w in col_widths) + "+"
+        header_line = "|" + "|".join(f" {h:^{w}} " for h, w in zip(headers, col_widths)) + "|"
+
         while True:
-            result = "\n"
-            counter = 1
             key = input("Insert a IP, MAC, Switch or 'e' for exit: ")
+            if key.lower() == "e":
+                break
+            
+            if len(key) < 4:
+                print("Insert key more than 4 characters!\n")
+                continue
+
+
             try:
-                if key == "e":
-                    break
-                else:
-                    line_data = self.db.getDataFromIpDataTable(key)
-                    for ld in line_data:
-                        list_data = ld[1].split("|")
-                        ip_age = int((int(ld[3]) - int(ld[2])) / 86400)
-                        insert_age = int(
-                            (int(dt['unix']) - int(ld[2])) / 86400)
-                        update_age = int(
-                            (int(dt['unix']) - int(ld[3])) / 86400)
-                        result += f"Result ID: {counter}\n"
-                        result += f"Database ID: {ld[0]}\n"
-                        result += f"IP Address: {list_data[0]}\n"
-                        result += f"IP Age: {ip_age} days\n"
-                        result += f"MAC Address: {list_data[1]}\n"
-                        result += f"Switch IP: {list_data[2]}\n"
-                        result += f"Port Number: {list_data[3]}\n"
-                        result += f"Insert Date: {self.cudt(int(ld[2]))} ({insert_age} days ago)\n"
-                        result += f"Update Date: {self.cudt(int(ld[3]))} ({update_age} days ago)\n\n"
-                        counter += 1
-                    print(result)
+                line_data = self.db.getDataFromIpDataTable(key)
+
+                if not line_data:
+                    print("\n--- No results found! ---\n")
+                    continue
+
+                print(sep_line)
+                print(header_line)
+                print(sep_line)
+
+                counter = 1
+                for ld in line_data:
+                    list_data = ld[1].split("|")
+                    while len(list_data) < 4:
+                        list_data.append("---")
+
+                    ip_address = list_data[0]
+                    mac_address = list_data[1]
+                    switch_ip = list_data[2]
+                    port = list_data[3]
+
+                    ip_age = int((int(ld[3]) - int(ld[2])) / 86400)
+
+                    row = [
+                        f"{counter}",
+                        f"{ip_address}",
+                        f"{mac_address}",
+                        f"{switch_ip}",
+                        f"{port}",
+                        f"{self.cudt(int(ld[3]))}",
+                    ]
+                    
+                    aligned_cells = []
+                    for i, (val, w) in enumerate(zip(row, col_widths)):
+                        if i in center_align_cols:
+                            aligned_cells.append(f" {val:^{w}} ") 
+                        else:
+                            aligned_cells.append(f" {val:<{w}} ")
+                            
+                    row_line = "|" + "|".join(aligned_cells) + "|"
+                    print(row_line)
+                    print(sep_line)
+                    counter += 1
+                print("")
+
             except Exception as e:
                 lg(type(e).__name__)
                 continue
-
+            
     @method_logger
     def coreRunSqlQuery(self):
         while True:

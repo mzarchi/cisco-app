@@ -458,7 +458,7 @@ class Database:
         if not self.db_open:
             self.__open()
         query = "SELECT * FROM ip_data WHERE imsp LIKE ? ORDER BY update_date DESC"
-        self.cursor.execute(query, ('%' + mini + '%',))
+        self.cursor.execute(query, ('%' + mini + '|%',))
         rows = self.cursor.fetchall()
         self.__close()
         return rows
