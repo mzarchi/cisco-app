@@ -19,6 +19,7 @@ import ipaddress
 import subprocess
 import threading
 
+
 class Core:
     cf = Config()
     db = Database()
@@ -153,7 +154,7 @@ class Core:
         print(Config.banner)
         message = f"Developer: github/mzarchi, Open-Source project\n"
         # G{CommitsCounts}-{YYMM}
-        message += "First-Commit: G0-2508, version: G222-2611\n"
+        message += "First-Commit: G0-2508, version: G226-2611\n"
         message += "Repository: https://github.com/mzarchi/cisco-app\n"
         message += "Me at Twitter, Telegram and Instagram: @mhzarchi\n"
         message += "I always live in the depths of the Internet ❤️"
@@ -1770,8 +1771,9 @@ class Core:
         for i, table in enumerate(tables, 1):
             print(f"\t{i}. {table}")
 
-        user_input = input("\nEnter table number(s) to export (e.g., 1 or 1,3,5 - 'e' to exit): ").strip()
-        
+        user_input = input(
+            "\nEnter table number(s) to export (e.g., 1 or 1,3,5 - 'e' to exit): ").strip()
+
         if user_input.lower() == 'e':
             return
 
@@ -1790,7 +1792,7 @@ class Core:
         export_dir = os.path.join(self.cf.data_dir, "Exports")
         os.makedirs(export_dir, exist_ok=True)
         dt = self.get_datetime()
-        
+
         for idx in selected_indices:
             table_name = tables[idx]
             columns, rows = self.db.get_table_data(table_name)
@@ -1799,23 +1801,26 @@ class Core:
                 print(f"[-] Table '{table_name}' is empty. Skipping.")
                 continue
 
-            file_path = os.path.join(export_dir, f"{table_name}_{dt['date']}_{dt['time']}.csv")
+            file_path = os.path.join(
+                export_dir, f"{table_name}_{dt['date']}_{dt['time']}.csv")
 
             try:
                 with open(file_path, "w", newline="", encoding="utf-8-sig") as file:
                     writer = csv.writer(file)
 
                     if table_name == "ip_data":
-                        writer.writerow(["IP Address", "MAC Address", "Switch IP", "Port", "Insert Date", "Update Date", "Edit Field"])
+                        writer.writerow(["IP Address", "MAC Address", "Switch IP",
+                                        "Port", "Insert Date", "Update Date", "Edit Field"])
                         for row in rows:
                             imsp_value = row[1]
                             insert_date = row[2]
                             update_date = row[3]
                             edit_field = row[4] if len(row) > 4 else ""
-                            
+
                             parts = imsp_value.split("|")
-                            parts += [""] * (4 - len(parts)) 
-                            writer.writerow(parts[:4] + [insert_date, update_date, edit_field])
+                            parts += [""] * (4 - len(parts))
+                            writer.writerow(
+                                parts[:4] + [insert_date, update_date, edit_field])
                     else:
                         writer.writerow(columns)
                         writer.writerows(rows)
@@ -1823,7 +1828,8 @@ class Core:
                 print(f"[+] Exported: {table_name:<15} -> {file_path}")
 
             except PermissionError:
-                print(f"[!] Error: Cannot write to '{table_name}' file. Is it open in Excel?")
+                print(
+                    f"[!] Error: Cannot write to '{table_name}' file. Is it open in Excel?")
             except Exception as e:
                 print(f"[!] Error exporting {table_name}: {e}")
 
@@ -1906,20 +1912,21 @@ class Core:
     def coreSearchSwitchesIPsDatabase(self):
         self.ter_cls()
         col_widths = [4, 16, 18, 16, 22, 19]
-        headers = ["#", "IP Address", "MAC Address", "Switch IP", "Port", "Updated"]
+        headers = ["#", "IP Address", "MAC Address",
+                   "Switch IP", "Port", "Updated"]
         center_align_cols = {0}
         sep_line = "+" + "+".join("-" * (w + 2) for w in col_widths) + "+"
-        header_line = "|" + "|".join(f" {h:^{w}} " for h, w in zip(headers, col_widths)) + "|"
+        header_line = "|" + \
+            "|".join(f" {h:^{w}} " for h, w in zip(headers, col_widths)) + "|"
 
         while True:
             key = input("Insert a IP, MAC, Switch or 'e' for exit: ")
             if key.lower() == "e":
                 break
-            
+
             if len(key) < 4:
                 print("Insert key more than 4 characters!\n")
                 continue
-
 
             try:
                 line_data = self.db.getDataFromIpDataTable(key)
@@ -1953,14 +1960,14 @@ class Core:
                         f"{port}",
                         f"{self.cudt(int(ld[3]))}",
                     ]
-                    
+
                     aligned_cells = []
                     for i, (val, w) in enumerate(zip(row, col_widths)):
                         if i in center_align_cols:
-                            aligned_cells.append(f" {val:^{w}} ") 
+                            aligned_cells.append(f" {val:^{w}} ")
                         else:
                             aligned_cells.append(f" {val:<{w}} ")
-                            
+
                     row_line = "|" + "|".join(aligned_cells) + "|"
                     print(row_line)
                     print(sep_line)
@@ -1970,7 +1977,7 @@ class Core:
             except Exception as e:
                 lg(type(e).__name__)
                 continue
-            
+
     @method_logger
     def coreRunSqlQuery(self):
         while True:
