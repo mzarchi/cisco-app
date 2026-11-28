@@ -626,12 +626,11 @@ class Core:
         current = 0
 
         for ip in Config.all_switches:
-            current += 1
-            percent = int((current / total) * 100) if total > 0 else 0
-            print(
-                f"\rPlease wait ({current}/{total}) {percent}%", end="", flush=True)
-
             try:
+                current += 1
+                percent = int((current / total) * 100) if total > 0 else 0
+                print(f"\rPlease wait ({current}/{total}) {percent}%", end="", flush=True)
+
                 cnt = self.__cnt(ip)
                 version_data = cnt.send_command("show version")
                 self.find_hostname(version_data)
@@ -1911,28 +1910,26 @@ class Core:
     @method_logger
     def coreSearchSwitchesIPsDatabase(self):
         self.ter_cls()
-        col_widths = [4, 16, 18, 16, 22, 19]
-        headers = ["#", "IP Address", "MAC Address",
-                   "Switch IP", "Port", "Updated"]
-        center_align_cols = {0}
+        col_widths = [4, 16, 18, 16, 22, 19, 19, 8]
+        headers = ["#", "IP Address", "MAC Address", "Switch IP", "Port", "Inserted", "Updated", "IP Age"]
+        center_align_cols = {0, 7}
         sep_line = "+" + "+".join("-" * (w + 2) for w in col_widths) + "+"
-        header_line = "|" + \
-            "|".join(f" {h:^{w}} " for h, w in zip(headers, col_widths)) + "|"
+        header_line = "|" + "|".join(f" {h:^{w}} " for h, w in zip(headers, col_widths)) + "|"
 
         while True:
             key = input("Insert a IP, MAC, Switch or 'e' for exit: ")
             if key.lower() == "e":
                 break
-
+            
             if len(key) < 4:
-                print("Insert key more than 4 characters!\n")
+                print("Insert a key more than 4 characters ..")
                 continue
 
             try:
                 line_data = self.db.getDataFromIpDataTable(key)
 
                 if not line_data:
-                    print("\n--- No results found! ---\n")
+                    print("--- No results found! ---")
                     continue
 
                 print(sep_line)
@@ -1950,33 +1947,41 @@ class Core:
                     switch_ip = list_data[2]
                     port = list_data[3]
 
-                    ip_age = int((int(ld[3]) - int(ld[2])) / 86400)
-
+                    diff_seconds = int(ld[3]) - int(ld[2])
+                    if diff_seconds < 3600:            
+                        ip_age = f"{max(1, diff_seconds // 60)} m"
+                    elif diff_seconds < 86400:         
+                        ip_age = f"{diff_seconds // 3600} h"
+                    else:                              
+                        ip_age = f"{diff_seconds // 86400} d"
+                        
                     row = [
                         f"{counter}",
                         f"{ip_address}",
                         f"{mac_address}",
                         f"{switch_ip}",
                         f"{port}",
+                        f"{self.cudt(int(ld[2]))}",
                         f"{self.cudt(int(ld[3]))}",
+                        f"{ip_age}",
                     ]
-
+                    
                     aligned_cells = []
                     for i, (val, w) in enumerate(zip(row, col_widths)):
                         if i in center_align_cols:
                             aligned_cells.append(f" {val:^{w}} ")
                         else:
                             aligned_cells.append(f" {val:<{w}} ")
-
+                            
                     row_line = "|" + "|".join(aligned_cells) + "|"
                     print(row_line)
                     print(sep_line)
                     counter += 1
-                print("")
-
             except Exception as e:
                 lg(type(e).__name__)
+                input("An error occurred. Press any key to continue ..")
                 continue
+            print()
 
     @method_logger
     def coreRunSqlQuery(self):
