@@ -629,7 +629,8 @@ class Core:
             try:
                 current += 1
                 percent = int((current / total) * 100) if total > 0 else 0
-                print(f"\rPlease wait ({current}/{total}) {percent}%", end="", flush=True)
+                print(
+                    f"\rPlease wait ({current}/{total}) {percent}%", end="", flush=True)
 
                 cnt = self.__cnt(ip)
                 version_data = cnt.send_command("show version")
@@ -1477,6 +1478,58 @@ class Core:
             funcs = lines[1].split(":")
             matches = (funcs[0], funcs[1], funcs[2], funcs[3])
             match matches:
+                case ("view", "switch", "-", "all"):
+                    if funcs[4] == "all":
+                        self.scan_network()
+                        all_ip = self.cf.all_switches
+                    else:
+                        all_ip = [funcs[4]]
+
+                    for i, ip in enumerate(all_ip):
+                        try:
+                            connect = self.__cnt(ip)
+                            if connect is None:
+                                continue
+
+                            version_data = connect.send_command("show version")
+                            model = self.find_model(version_data)
+                            model_number = re.findall(r"\d{4}", model)
+
+                            switch_configs = connect.send_command(
+                                "show running-config")
+                            switch_configs_lines = self.coreConfigFormatChanger(
+                                switch_configs)
+
+                            nfind = []
+                            for i, fline in enumerate(lines[2:], start=2):
+                                if "****" in fline:
+                                    clean_keyword = fline.replace("****", "")
+                                    if not any(clean_keyword in sline for sline in switch_configs_lines):
+                                        nfind.append(i)
+                                else:
+                                    if fline not in switch_configs_lines:
+                                        nfind.append(i)
+
+                            nfind_str = ""
+                            for i in nfind:
+                                nfind_str += f"{lines[i].replace('____', '\n  ')}\n"
+
+                            with open(f"{self.cf.logs_dir}{dt['unix']}-sw{ip}.txt", "a") as file:
+                                file.write(nfind_str)
+
+                            cases_str = ", ".join(f"{item:<3}" for item in nfind)
+                            txt_helper = f"ip: {ip:<18}, Model: {model:<20}, Count {len(nfind):<4}, Cases: {cases_str}"
+                            txt_result += f"{txt_helper}\n"
+                            print(txt_helper)
+
+                        except Exception as e:
+                            lg(type(e).__name__)
+                            continue
+
+                    with open(f"{self.cf.logs_dir}{dt['unix']}-{funcs[0]}_{funcs[1]}_{funcs[2]}_{funcs[3]}_result.txt", "a") as file:
+                        file.write(txt_result)
+                    input("Press any key to back ..")
+
                 case ("view", "switch", "-", "new"):
                     if funcs[4] == "all":
                         self.scan_network()
@@ -1911,16 +1964,18 @@ class Core:
     def coreSearchSwitchesIPsDatabase(self):
         self.ter_cls()
         col_widths = [4, 16, 18, 16, 22, 19, 19, 8]
-        headers = ["#", "IP Address", "MAC Address", "Switch IP", "Port", "Inserted", "Updated", "IP Age"]
+        headers = ["#", "IP Address", "MAC Address",
+                   "Switch IP", "Port", "Inserted", "Updated", "IP Age"]
         center_align_cols = {0, 7}
         sep_line = "+" + "+".join("-" * (w + 2) for w in col_widths) + "+"
-        header_line = "|" + "|".join(f" {h:^{w}} " for h, w in zip(headers, col_widths)) + "|"
+        header_line = "|" + \
+            "|".join(f" {h:^{w}} " for h, w in zip(headers, col_widths)) + "|"
 
         while True:
             key = input("Insert a IP, MAC, Switch or 'e' for exit: ")
             if key.lower() == "e":
                 break
-            
+
             if len(key) < 4:
                 print("Insert a key more than 4 characters ..")
                 continue
@@ -1948,13 +2003,13 @@ class Core:
                     port = list_data[3]
 
                     diff_seconds = int(ld[3]) - int(ld[2])
-                    if diff_seconds < 3600:            
+                    if diff_seconds < 3600:
                         ip_age = f"{max(1, diff_seconds // 60)} m"
-                    elif diff_seconds < 86400:         
+                    elif diff_seconds < 86400:
                         ip_age = f"{diff_seconds // 3600} h"
-                    else:                              
+                    else:
                         ip_age = f"{diff_seconds // 86400} d"
-                        
+
                     row = [
                         f"{counter}",
                         f"{ip_address}",
@@ -1965,14 +2020,14 @@ class Core:
                         f"{self.cudt(int(ld[3]))}",
                         f"{ip_age}",
                     ]
-                    
+
                     aligned_cells = []
                     for i, (val, w) in enumerate(zip(row, col_widths)):
                         if i in center_align_cols:
                             aligned_cells.append(f" {val:^{w}} ")
                         else:
                             aligned_cells.append(f" {val:<{w}} ")
-                            
+
                     row_line = "|" + "|".join(aligned_cells) + "|"
                     print(row_line)
                     print(sep_line)
