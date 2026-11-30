@@ -154,7 +154,7 @@ class Core:
         print(Config.banner)
         message = f"Developer: github/mzarchi, Open-Source project\n"
         # G{CommitsCounts}-{YYMM}
-        message += "First-Commit: G0-2508, version: G226-2611\n"
+        message += "First-Commit: G0-2508, version: G230-2611\n"
         message += "Repository: https://github.com/mzarchi/cisco-app\n"
         message += "Me at Twitter, Telegram and Instagram: @mhzarchi\n"
         message += "I always live in the depths of the Internet ❤️"
@@ -1517,7 +1517,8 @@ class Core:
                             with open(f"{self.cf.logs_dir}{dt['unix']}-sw{ip}.txt", "a") as file:
                                 file.write(nfind_str)
 
-                            cases_str = ", ".join(f"{item:<3}" for item in nfind)
+                            cases_str = ", ".join(
+                                f"{item:<3}" for item in nfind)
                             txt_helper = f"ip: {ip:<18}, Model: {model:<20}, Count {len(nfind):<4}, Cases: {cases_str}"
                             txt_result += f"{txt_helper}\n"
                             print(txt_helper)
