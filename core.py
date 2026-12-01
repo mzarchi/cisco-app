@@ -1494,6 +1494,7 @@ class Core:
                             version_data = connect.send_command("show version")
                             model = self.find_model(version_data)
                             model_number = re.findall(r"\d{4}", model)
+                            current_model_num = model_number[0] if model_number else ""
 
                             switch_configs = connect.send_command(
                                 "show running-config")
@@ -1502,17 +1503,35 @@ class Core:
 
                             nfind = []
                             for i, fline in enumerate(lines[2:], start=2):
-                                if "****" in fline:
-                                    clean_keyword = fline.replace("****", "")
+                                target_command = fline
+
+                                if ":" in fline:
+                                    parts = fline.split(":", 1)
+                                    target_model = parts[0].strip()
+                                    actual_command = parts[1].strip()
+
+                                    if target_model.isdigit() and len(target_model) == 4:
+                                        if current_model_num != target_model:
+                                            continue
+                                        target_command = actual_command
+
+                                if "****" in target_command:
+                                    clean_keyword = target_command.replace("****", "")
                                     if not any(clean_keyword in sline for sline in switch_configs_lines):
                                         nfind.append(i)
                                 else:
-                                    if fline not in switch_configs_lines:
+                                    if target_command not in switch_configs_lines:
                                         nfind.append(i)
 
                             nfind_str = ""
                             for i in nfind:
-                                nfind_str += f"{lines[i].replace('____', '\n  ')}\n"
+                                line_to_show = lines[i]
+                                if ":" in line_to_show:
+                                    parts = line_to_show.split(":", 1)
+                                    if parts[0].strip().isdigit() and len(parts[0].strip()) == 4:
+                                        line_to_show = parts[1].strip()
+
+                                nfind_str += f"{line_to_show.replace('____', '\n  ')}\n"
 
                             with open(f"{self.cf.logs_dir}{dt['unix']}-sw{ip}.txt", "a") as file:
                                 file.write(nfind_str)
