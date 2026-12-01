@@ -154,7 +154,7 @@ class Core:
         print(Config.banner)
         message = f"Developer: github/mzarchi, Open-Source project\n"
         # G{CommitsCounts}-{YYMM}
-        message += "First-Commit: G0-2508, version: G230-2611\n"
+        message += "First-Commit: G0-2508, version: G232-2612\n"
         message += "Repository: https://github.com/mzarchi/cisco-app\n"
         message += "Me at Twitter, Telegram and Instagram: @mhzarchi\n"
         message += "I always live in the depths of the Internet ❤️"
@@ -1516,7 +1516,8 @@ class Core:
                                         target_command = actual_command
 
                                 if "****" in target_command:
-                                    clean_keyword = target_command.replace("****", "")
+                                    clean_keyword = target_command.replace(
+                                        "****", "")
                                     if not any(clean_keyword in sline for sline in switch_configs_lines):
                                         nfind.append(i)
                                 else:
