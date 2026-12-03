@@ -154,7 +154,7 @@ class Core:
         print(Config.banner)
         message = f"Developer: github/mzarchi, Open-Source project\n"
         # G{CommitsCounts}-{YYMM}
-        message += "First-Commit: G0-2508, version: G232-2612\n"
+        message += "First-Commit: G0-2508, version: G233-2612\n"
         message += "Repository: https://github.com/mzarchi/cisco-app\n"
         message += "Me at Twitter, Telegram and Instagram: @mhzarchi\n"
         message += "I always live in the depths of the Internet ❤️"
@@ -640,6 +640,18 @@ class Core:
                 days, hours, minutes = self.get_uptime(version_data)
                 ports, ios_version, ios_type = self.get_ios_details(
                     version_data)
+
+                connect = 0
+                sistatus = cnt.send_command("show interfaces status")
+                status_dict = self.parse_interfaces_status(sistatus)
+                for j in status_dict.keys():
+                    if status_dict[j]["status"] == "connected":
+                        connect += 1
+
+                full = len(status_dict)
+                ncnt = full - connect
+                ports_status = f"{connect}/{ncnt}/{full}"
+
                 data = {
                     'ip': ip,
                     'hostname': self.cf.hostname,
@@ -653,8 +665,27 @@ class Core:
                 }
                 update = self.db.manage_switch_data(data)
                 update_msg = "update" if update else "insert (New!)"
-                uptime_line_file = f"Hostname: {self.cf.hostname:<30} Model: {model:<20} Mac-Address: {sw_mac:<20} Uptime: {days:<4} d, {hours:<2} h, {minutes:<2} m, real-ports: {ports:<3} IOS-version: {ios_version:<15} IOS-type: {ios_type:<25} Action: {update_msg}"
-                uptime_line_console = f"Hostname: {self.cf.hostname:<30} Model: {model:<20} Mac-Address: {sw_mac:<20} Uptime: {days:<4} d, {hours:<2} h, {minutes:<2} m, Action: {update_msg}"
+
+                uptime_line_file = (
+                    f"Hostname: {self.cf.hostname:<30} "
+                    f"Model: {model:<20} "
+                    f"cnt/ncnt/full: {ports_status:<10} "
+                    f"Mac-Address: {sw_mac:<20} "
+                    f"Uptime: {days:<4} d, {hours:<2} h, {minutes:<2} m, "
+                    f"real-ports: {ports:<3} "
+                    f"IOS-version: {ios_version:<15} "
+                    f"IOS-type: {ios_type:<25} "
+                    f"Action: {update_msg}"
+                )
+                uptime_line_console = (
+                    f"Hostname: {self.cf.hostname:<30} "
+                    f"Model: {model:<20} "
+                    f"cnt/ncnt/full {ports_status:<10} "
+                    f"Mac-Address: {sw_mac:<20} "
+                    f"Uptime: {days:<4} d, {hours:<2} h, {minutes:<2} m, "
+                    f"Action: {update_msg}"
+                )
+
                 if model in show_result_file.keys():
                     show_result_file[model].append(uptime_line_file)
                 else:
@@ -667,7 +698,6 @@ class Core:
 
                 super_putty.append(
                     f'<SessionData SessionId="{self.cf.hostname}" SessionName="{self.cf.hostname}" ImageKey="computer" Host="{ip}" Port="22" Proto="SSH" PuttySession="Default Settings" Username="" ExtraArgs="" SPSLFileName="" RemotePath="" LocalPath="" />')
-
             except Exception as e:
                 lg(type(e).__name__)
                 continue
@@ -895,6 +925,9 @@ class Core:
         if not output:
             return {}
 
+        clean = re.sub(r'\x1b\[[0-9;]*[A-Za-z]', '', output)
+        clean = clean.replace('\r', '')
+
         statuses = (
             r'connected|notconnect|disabled|err-disabled|inactive|'
             r'routed|monitoring|suspended|unassigned|sfpAbsent|standby|'
@@ -903,29 +936,44 @@ class Core:
 
         pattern = re.compile(
             r'^\s*'
-            r'(\S+)\s+'
-            r'.*?'
-            r'\b(' + statuses + r')\s+'
-            r'(\S+)\s+'
-            r'(\S+)\s+'
-            r'(\S+)\s+'
-            r'(\S+)\s*$',
+            r'([A-Za-z]+\d[\w/.:-]*)'
+            r'\s+.*?\s+'
+            r'(' + statuses + r')'
+            r'\s+'
+            r'(\S+)'
+            r'(?:\s+.*)?$',
             re.MULTILINE | re.IGNORECASE
         )
 
+        mgmt_port_pattern = re.compile(
+            r'^(Fa|Gi|Te|Et|Fo|Twe|Tw)0(/\d+)?$', re.IGNORECASE)
+
         result = {}
 
-        for m in pattern.finditer(output):
-            port_raw = m.group(1)
-            if port_raw.lower() in ('port', 'interface'):
+        for line in clean.splitlines():
+            if not line.strip():
                 continue
+            if re.match(r'^\s*Port\s+Name\s+Status', line, re.IGNORECASE):
+                continue
+
+            m = pattern.match(line)
+            if not m:
+                continue
+
+            port_raw = m.group(1)
             port = self.normalize_port(port_raw)
             if not port:
                 continue
 
+            if mgmt_port_pattern.match(port):
+                continue
+
             status = m.group(2).lower()
             vlan_raw = m.group(3)
-            speed = m.group(5)
+
+            rest = line[m.end():]
+            speed_match = re.search(r'\b(a-\d+|auto|\d+)\b', rest)
+            speed = speed_match.group(1) if speed_match else "auto"
 
             vlan_int = 0
             vlan_str = "0"
