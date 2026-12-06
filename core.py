@@ -6,6 +6,9 @@ from decorators import method_logger, lg
 from concurrent.futures import ThreadPoolExecutor
 from netmiko.base_connection import BaseConnection
 from netmiko import ConnectHandler, NetmikoTimeoutException, NetMikoAuthenticationException, ReadTimeout
+from openpyxl import Workbook
+from openpyxl.styles import PatternFill, Alignment, Font, Border, Side
+from openpyxl.utils import get_column_letter
 
 import os
 import re
@@ -18,6 +21,17 @@ import platform
 import ipaddress
 import subprocess
 import threading
+
+
+RED_FILL = PatternFill("solid", fgColor="E53935")
+GREEN_FILL = PatternFill("solid", fgColor="43A047")
+WHITE_BOLD = Font(bold=True, color="FFFFFF", size=12)
+THIN_BORDER = Border(
+    left=Side(style="thin"),
+    right=Side(style="thin"),
+    top=Side(style="thin"),
+    bottom=Side(style="thin"),
+)
 
 
 class Core:
@@ -154,7 +168,7 @@ class Core:
         print(Config.banner)
         message = f"Developer: github/mzarchi, Open-Source project\n"
         # G{CommitsCounts}-{YYMM}
-        message += "First-Commit: G0-2508, version: G233-2612\n"
+        message += "First-Commit: G0-2508, version: G234-2612\n"
         message += "Repository: https://github.com/mzarchi/cisco-app\n"
         message += "Me at Twitter, Telegram and Instagram: @mhzarchi\n"
         message += "I always live in the depths of the Internet ❤️"
@@ -1470,6 +1484,55 @@ class Core:
 
         return result
 
+    def clean_config_line(self, line):
+        if ":" in line:
+            head, tail = line.split(":", 1)
+            if head.strip().isdigit() and len(head.strip()) == 4:
+                return tail.strip()
+        return line
+
+    def build_missing_excel(self, path, lines, switch_results):
+        wb = Workbook()
+        ws = wb.active
+        ws.title = "Compliance"
+        ips = list(switch_results.keys())
+
+        ws.row_dimensions[1].height = 120
+        for col, ip in enumerate(ips, start=3):
+            cell = ws.cell(row=1, column=col, value=ip)
+            cell.font = Font(bold=True)
+            cell.alignment = Alignment(
+                text_rotation=90, horizontal="center", vertical="center")
+
+        config_indexes = list(range(2, len(lines)))
+        for row, idx in enumerate(config_indexes, start=2):
+            ws.cell(row=row, column=1, value=idx).alignment = Alignment(
+                horizontal="center", vertical="center")
+            text_cell = ws.cell(row=row, column=2,
+                                value=self.clean_config_line(lines[idx]).replace("____", "\n  "))
+            text_cell.alignment = Alignment(wrap_text=True, vertical="center")
+
+            for col, ip in enumerate(ips, start=3):
+                is_missing = idx in switch_results[ip]["missing"]
+                cell = ws.cell(row=row, column=col,
+                               value="✗" if is_missing else "✓")
+                cell.fill = RED_FILL if is_missing else GREEN_FILL
+                cell.font = WHITE_BOLD
+                cell.alignment = Alignment(
+                    horizontal="center", vertical="center")
+
+        ws.column_dimensions["A"].width = 6
+        ws.column_dimensions["B"].width = 60
+        for col in range(3, 3 + len(ips)):
+            ws.column_dimensions[get_column_letter(col)].width = 6
+        ws.freeze_panes = "C2"
+        last_row = 1 + len(config_indexes)
+        last_col = 2 + len(ips)
+        for r in range(1, last_row + 1):
+            for c in range(1, last_col + 1):
+                ws.cell(row=r, column=c).border = THIN_BORDER
+        wb.save(path)
+
     @method_logger
     def case_config_manager(self):
         """
@@ -1524,6 +1587,7 @@ class Core:
         user_agree = input("Start program with this config? [Y/N] ")
         if user_agree == 'Y' or user_agree == 'y':
             funcs = lines[1].split(":")
+            switch_result = {}
             matches = (funcs[0], funcs[1], funcs[2], funcs[3])
             match matches:
                 case ("view", "switch", "-", "all"):
@@ -1590,6 +1654,8 @@ class Core:
                             txt_helper = f"ip: {ip:<18}, Model: {model:<20}, Count {len(nfind):<4}, Cases: {cases_str}"
                             txt_result += f"{txt_helper}\n"
                             print(txt_helper)
+                            switch_result[ip] = {
+                                "model": model, "missing": nfind}
 
                         except Exception as e:
                             lg(type(e).__name__)
@@ -1597,6 +1663,8 @@ class Core:
 
                     with open(f"{self.cf.logs_dir}{dt['unix']}-{funcs[0]}_{funcs[1]}_{funcs[2]}_{funcs[3]}_result.txt", "a") as file:
                         file.write(txt_result)
+                    self.build_missing_excel(
+                        f"{self.cf.logs_dir}{dt['unix']}-{funcs[0]}_{funcs[1]}_{funcs[2]}_{funcs[3]}_result.xlsx", lines, switch_result)
                     input("Press any key to back ..")
 
                 case ("view", "switch", "-", "new"):
