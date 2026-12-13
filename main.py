@@ -1,7 +1,6 @@
 import time
 import threading
 import os
-import msvcrt
 import ctypes
 from datetime import datetime
 from PeriodicWorker import PeriodicWorker
@@ -10,11 +9,21 @@ from database import Database
 from config import Config
 import logging
 
+from prompt_toolkit import Application
+from prompt_toolkit.key_binding import KeyBindings
+from prompt_toolkit.layout import Layout
+from prompt_toolkit.layout.containers import Window
+from prompt_toolkit.layout.controls import FormattedTextControl
+from prompt_toolkit.styles import Style
+
+
 logging.getLogger("paramiko").setLevel(logging.CRITICAL)
 logging.getLogger("netmiko").setLevel(logging.CRITICAL)
 
 
 ctypes.windll.kernel32.SetConsoleTitleW("CiscoApp vG234-2612")
+
+os.system("")
 
 
 startup_time = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
@@ -56,42 +65,154 @@ def clear_console():
 
 
 def get_menu_input():
-    command = ""
+    clear_console()
+    MENU_ITEMS = cr.MENU_ITEMS
+    last_worker_run, worker_status = get_worker_state()
 
-    def draw():
-        clear_console()
+    if hasattr(cr, "show_menu_header"):
+        header = cr.show_menu_header(
+            last_worker_run=last_worker_run,
+            worker_status=worker_status
+        )
+    else:
+        menu_text = cr.show_menu(
+            last_worker_run=last_worker_run,
+            worker_status=worker_status
+        )
+        option_keys = set("0123456789scr")
+        header_lines = []
+        for line in menu_text.splitlines():
+            stripped = line.strip()
+            is_option_line = (
+                len(stripped) >= 2
+                and stripped[0].lower() in option_keys
+                and stripped[1] in "-)"
+            )
+            is_prompt_line = stripped.lower().startswith("please insert option")
+            if is_option_line or is_prompt_line:
+                break
+            header_lines.append(line)
+        header = "\n".join(header_lines).rstrip()
+
+    selected_index = 0
+    result = {"key": None}
+
+    kb = KeyBindings()
+
+    @kb.add("up")
+    def _up(event):
+        nonlocal selected_index
+        if selected_index > 0:
+            selected_index -= 1
+        else:
+            selected_index = len(MENU_ITEMS) - 1
+        event.app.invalidate()
+
+    @kb.add("down")
+    def _down(event):
+        nonlocal selected_index
+        if selected_index < len(MENU_ITEMS) - 1:
+            selected_index += 1
+        else:
+            selected_index = 0
+        event.app.invalidate()
+
+    @kb.add("enter")
+    def _enter(event):
+        result["key"] = MENU_ITEMS[selected_index][0]
+        event.app.exit()
+
+    @kb.add("c-c")
+    @kb.add("escape")
+    def _cancel(event):
+        result["key"] = "e"
+        event.app.exit()
+
+    def get_text():
+        parts = []
+
         last_worker_run, worker_status = get_worker_state()
-        print(cr.show_menu(last_worker_run=last_worker_run,
-              worker_status=worker_status), end="")
-        print(command, end="", flush=True)
+        header = cr.show_menu_header(
+            last_worker_run=last_worker_run,
+            worker_status=worker_status
+        )
+        header_parts = header.splitlines()
+        
+        if header_parts:
+            for line in header_parts[:-1]:
+                if "Running" in line:
+                    before, after = line.split("Running", 1)
+                    parts.append(("class:status", before))
+                    parts.append(("class:running", "Running"))
+                    parts.append(("class:status", after + "\n"))
+                elif "Completed" in line:
+                    before, after = line.split("Completed", 1)
+                    parts.append(("class:status", before))
+                    parts.append(("class:completed", "Completed"))
+                    parts.append(("class:status", after + "\n"))
+                else:
+                    parts.append(("class:status", line + "\n"))
+            parts.append(("class:header", header_parts[-1] + "  "))
+            parts.append(("class:hint", "(Use ↑/↓ to scroll, Enter to select)\n"))
 
-    draw()
+        for i, (_, label) in enumerate(MENU_ITEMS):
+            if i == selected_index:
+                parts.append(("class:pointer", " * "))
+                parts.append(("class:selected", label + "\n"))
+            else:
+                parts.append(("class:normal", "   " + label + "\n"))
 
-    while True:
-        if msvcrt.kbhit():
-            key = msvcrt.getwch()
+        return parts
 
-            if key == "\r":
-                print()
-                return command.strip()
+    style = Style.from_dict({
+        "highlight": "",
+        "status": "",
+        "header": "fg:#92D050 bold",
+        "hint": "fg:#808080",
+        "pointer": "fg:#00CED1 bold",
+        "selected": "fg:#00CED1 bold bg:default noreverse",
+        "normal": "",
+        "running": "fg:#FFA500 bold",
+        "completed": "fg:#008000 bold",
+    })
 
-            if key == "\b":
-                if command:
-                    command = command[:-1]
+    class NoCursorControl(FormattedTextControl):
+        def get_cursor_position(self):
+            return None
 
-            elif key == "\x03":
-                continue
+    control = NoCursorControl(get_text, focusable=False)
+    window = Window(
+        content=control,
+        wrap_lines=False,
+        always_hide_cursor=True,
+        dont_extend_height=True,
+    )
 
-            elif key.isprintable():
-                command += key
+    layout = Layout(window)
 
-            draw()
-
-        if state_changed.is_set():
+    app = Application(
+        layout=layout,
+        key_bindings=kb,
+        style=style,
+        full_screen=False,
+        mouse_support=False,
+        erase_when_done=False,
+    )
+    
+    def refresh_status():
+        while True:
+            state_changed.wait()
             state_changed.clear()
-            draw()
+            app.invalidate()
 
-        time.sleep(0.05)
+    threading.Thread(
+        target=refresh_status,
+        daemon=True
+    ).start()
+
+    app.run()
+
+    return result["key"] if result["key"] is not None else "e"
 
 
 cf = Config()
@@ -155,9 +276,6 @@ while True:
 
             case "3":
                 cr.switch_managments()
-                
-            # case "3":
-                # cr.switch_statuses()
 
             case "4":
                 cr.case_switch_link()
@@ -189,6 +307,10 @@ while True:
             case "e":
                 cr.ter_cls()
                 break
-    except KeyboardInterrupt as ki:
+
+            case _:
+                continue
+
+    except KeyboardInterrupt:
         cr.ter_cls()
-        cr.show_menu()
+        break

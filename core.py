@@ -9,6 +9,7 @@ from netmiko import ConnectHandler, NetmikoTimeoutException, NetMikoAuthenticati
 from openpyxl import Workbook
 from openpyxl.styles import PatternFill, Alignment, Font, Border, Side
 from openpyxl.utils import get_column_letter
+from prompt_toolkit.formatted_text import FormattedText
 
 import os
 import re
@@ -39,6 +40,22 @@ class Core:
     db = Database()
     sw_con = {}
     sw_con_lock = threading.Lock()
+    MENU_ITEMS = [
+        ("0", "App Settings (Edit all app settings)"),
+        ("1", "IP Scanner + Subnet (Get all ip by subnet)"),
+        ("2", "Switch Scan (Get list of your switches)"),
+        ("3", "Switch Statuses (Inactive)"),
+        ("4", "Switches Link (Get uplink of your switches)"),
+        ("5", "Switches IPs (Get list of your IP Address in your switch)"),
+        ("6", "Get DNS name by IP"),
+        ("7", "Switch Config Manager"),
+        ("8", "Access-List Manager"),
+        ("9", "Get Backup from Config/Interfaces/version/CDP details of switches"),
+        ("s", "Search in Switches IPs database"),
+        ("c", "Get CSV from database"),
+        ("r", "Run SQL Query on database"),
+        ("e", "Exit"),
+    ]
 
     def __init__(self):
         if self.db is None:
@@ -174,25 +191,11 @@ class Core:
         message += "I always live in the depths of the Internet ❤️"
         print(message)
 
-    def show_menu(self, last_worker_run="Never", worker_status="Waiting"):
-        self.ter_cls()
-        services = f"Services last-run & status: {last_worker_run} ({worker_status})\n"
-        menu = f"""Please select one of the options below:
-            0- App Settings (Edit all app settings)
-            1- IP Scanner + Subnet (Get all ip by subnet)
-            2- Switch Scan (Get list of your switches)
-            3- Switch Statuses (Inactive)
-            4- Switches Link (Get uplink of your switches)
-            5- Switches IPs (Get list of your IP Address in your switch)
-            6- Get DNS name by IP
-            7- Switch Config Manager
-            8- Access-List Manager
-            9- Get Backup from Config/Interfaces/version/CDP details of switches
-            s- Search in Switches IPs database
-            c- Get CSV from database
-            r- Run SQL Query on database
-            e- Exit"""
-        return f"{services}{menu}\n\nPlease insert option number: "
+    def show_menu_header(self, last_worker_run, worker_status):
+        return (
+            f"Services last-run & status: {last_worker_run} ({worker_status})\n"
+            f"Please select one of the options below:"
+        )
 
     def ping_host(self, ip):
         cmd = ["ping", "-n", "1", "-w", "300", ip]
