@@ -2202,3 +2202,9 @@ class Core:
                 except Exception as e:
                     lg(type(e).__name__)
                     print(f"Error executing query: {e}\n")
+    
+    @method_logger
+    def switch_managments(self):
+        #self.scan_network()
+        #switches = self.cf.all_switches
+        pass

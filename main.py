@@ -153,6 +153,9 @@ while True:
             case "2":
                 cr.case_switch_scan()
 
+            case "3":
+                cr.switch_managments()
+                
             # case "3":
                 # cr.switch_statuses()
 
