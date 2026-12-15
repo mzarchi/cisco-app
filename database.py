@@ -97,6 +97,7 @@ class Database:
             self.cursor.execute("""
                                 CREATE TABLE IF NOT EXISTS app_variables (
                                     id INTEGER PRIMARY KEY AUTOINCREMENT,
+                                    call_dns INTEGER,
                                     interval_switch_ip TEXT NOT NULL)
                                 """)
             
@@ -144,7 +145,7 @@ class Database:
         self.cursor.execute("SELECT * FROM app_variables")
         row = self.cursor.fetchone()
         if not row:
-            self.cursor.execute("""INSERT INTO app_variables (interval_switch_ip) VALUES (?)""", ("240",))
+            self.cursor.execute("""INSERT INTO app_variables (call_dns, interval_switch_ip) VALUES (?, ?)""", (0, "240",))
         self.__close()
         
     def insert_sw_traffics(self, switch, data: dict):
@@ -525,3 +526,46 @@ class Database:
         except Exception as e:
             lg(f"{type(e).__name__} - {e}")
             return [], []
+    
+    def get_switches_list(self):
+        try:
+            if not self.db_open:
+                self.__open()
+
+            self.cursor.execute("""
+                SELECT hostname, ip, update_date
+                FROM switches_list
+                ORDER BY hostname
+            """)
+            rows = self.cursor.fetchall()
+            self.__close()
+            return rows
+
+        except Exception as e:
+            lg(f"{type(e).__name__} - {e}")
+            return []
+        
+    def get_call_dns(self):
+        try:
+            if not self.db_open:
+                self.__open()
+
+            self.cursor.execute("""SELECT * FROM app_variables""")
+            rows = self.cursor.fetchall()
+            self.__close()
+            return rows
+
+        except Exception as e:
+            lg(f"{type(e).__name__} - {e}")
+            return []
+        
+    def set_call_dns(self, new_value):
+        try:
+            if not self.db_open:
+                self.__open()
+
+            self.cursor.execute("UPDATE app_variables SET call_dns = ? WHERE id = ?", (new_value, 1))
+            self.__close()
+
+        except Exception as e:
+            lg(f"{type(e).__name__} - {e}")
