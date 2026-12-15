@@ -6,6 +6,7 @@ import getpass
 class Config:
     counter = 0
     hostname = None
+    call_dns = 0
     user = ""
     all_switches = []
     COMMON_PORTS = [21, 22, 23, 67, 68, 80, 443]

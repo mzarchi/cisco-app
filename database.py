@@ -402,7 +402,7 @@ class Database:
             lg(f"{type(e).__name__} - {e}")
             return False
 
-    def insert_ipdata(self, data:dict, sw_statuse:dict, date_time, edit_field):
+    def insert_ipdata(self, data:dict, sw_statuses:dict, date_time, edit_field):
         try:
             if not self.db_open:
                 self.__open()
@@ -416,10 +416,10 @@ class Database:
                 else:
                     self.cursor.execute("UPDATE ip_data SET update_date = ?, edit_field = ? WHERE imsp = ?", (date_time, edit_field, imsp,))
                                     
-            for ip in sw_statuse.keys():
-                self.cursor.execute("INSERT INTO sw_statuses (unixt, sw_ip, pname, value) VALUES (?, ?, ?, ?)", (date_time, ip, "temp", sw_statuse[ip]['tmp'],))
-                self.cursor.execute("INSERT INTO sw_statuses (unixt, sw_ip, pname, value) VALUES (?, ?, ?, ?)", (date_time, ip, "cpu", sw_statuse[ip]['cpu'],))
-                self.cursor.execute("INSERT INTO sw_statuses (unixt, sw_ip, pname, value) VALUES (?, ?, ?, ?)", (date_time, ip, "ram", sw_statuse[ip]['ram'],))
+            for ip in sw_statuses.keys():
+                self.cursor.execute("INSERT INTO sw_statuses (unixt, sw_ip, pname, value) VALUES (?, ?, ?, ?)", (date_time, ip, "temp", sw_statuses[ip]['tmp'],))
+                self.cursor.execute("INSERT INTO sw_statuses (unixt, sw_ip, pname, value) VALUES (?, ?, ?, ?)", (date_time, ip, "cpu", sw_statuses[ip]['cpu'],))
+                self.cursor.execute("INSERT INTO sw_statuses (unixt, sw_ip, pname, value) VALUES (?, ?, ?, ?)", (date_time, ip, "ram", sw_statuses[ip]['ram'],))
 
             self.__close()
         except Exception as e:

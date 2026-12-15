@@ -228,6 +228,7 @@ time.sleep(2)
 try:
     db.set_dict_admin_data()
     db.set_dict_ipsubnet_data()
+    cr.set_call_dns()
     cr.scan_network()
 except Exception as e:
     print(e)

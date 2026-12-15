@@ -13,7 +13,6 @@ from prompt_toolkit.formatted_text import FormattedText
 
 import os
 import re
-import sys
 import csv
 import time
 import json
@@ -23,8 +22,6 @@ import platform
 import ipaddress
 import subprocess
 import threading
-import sys
-
 import sys
 
 if sys.platform == 'win32':
@@ -102,6 +99,11 @@ class Core:
         if self.db is None:
             self.db = Database()
 
+    def set_call_dns(self):
+        dns_status = self.db.get_call_dns()[0][1]
+        if int(dns_status) == 1:
+            Config.call_dns = 1
+            
     def ping(self, ip):
         param = "-n" if platform.system().lower() == "windows" else "-c"
         command = ["ping", param, "1", ip]
@@ -876,13 +878,12 @@ class Core:
                 break
 
     def get_dns_name(self, ip):
-        result = "None"
+        result = "*"
         try:
             name = socket.gethostbyaddr(ip)
             result = name[0].replace(self.cf.domain, "")
         except Exception as e:
             lg(type(e).__name__)
-            result = "---------------"
 
         return result
 
@@ -1173,6 +1174,7 @@ class Core:
     @method_logger
     def switch_ips_worker(self) -> None:
             lg("Started!")
+            # dns_name = self.get_dns_name(ip)
 
             self.cf.renew_all_switches += 1
             if (self.cf.renew_all_switches > self.cf.renew_all_switches_interval):
@@ -1216,8 +1218,7 @@ class Core:
 
                     sidta = connect.send_command("show ip device tracking all")
                     if not sidta or "%" in sidta:
-                        sidta = connect.send_command(
-                            "show device-tracking database")
+                        sidta = connect.send_command("show device-tracking database")
 
                     for line in sidta.splitlines():
                         if not any(state in line.split() for state in active_states):
@@ -1225,7 +1226,13 @@ class Core:
                         match = tracking_pattern.search(line)
                         if match:
                             ip, mac, port = match.groups()
-                            imsp = f"{ip}|{mac}|{hip}|{port}"
+                            
+                            if Config.call_dns == 1:
+                                dns_name = self.get_dns_name(ip)
+                                imsp = f"{ip}|{mac}|{hip}|{port}|{dns_name}"
+                            else:
+                                imsp = f"{ip}|{mac}|{hip}|{port}"
+                                
                             ready_data[ip] = imsp
 
                     sistatus = connect.send_command("show interfaces status")
@@ -1233,8 +1240,7 @@ class Core:
                     sisummary = connect.send_command("show interfaces summary")
                     summary_dict = self.parse_interfaces_summary(sisummary)
                     tracking_dict = self.parse_ip_device_tracking(sidta)
-                    all_ports = (set(status_dict) | set(
-                        summary_dict) | set(tracking_dict))
+                    all_ports = (set(status_dict) | set(summary_dict) | set(tracking_dict))
                     result = {}
                     for port in all_ports:
                         entry = {
@@ -1303,7 +1309,7 @@ class Core:
                     if result:
                         try:
                             self.db.insert_sw_traffics(hip, result)
-                            # lg(f"ip: {hip}, ports: {len(result)}" )
+                            # lg(f"ip: {hip}, ports: {len(result)}")
                         except Exception as db_err:
                             lg(f"{type(db_err).__name__} - {db_err}")
                     else:
@@ -1312,8 +1318,9 @@ class Core:
                     lg(f"IP: {hip}, {type(e).__name__}: {e}")
                     if hip == switch_ips[-1]:
                         break
-
+            
             self.db.insert_ipdata(ready_data, sw_statuse, date_time, dt['dati'])
+            
     @method_logger
     def case_access_list_manager(self) -> None:
         self.ter_cls()
