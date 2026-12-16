@@ -877,13 +877,14 @@ class Core:
                 lg(f"{ip}:{type(e).__name__}")
                 break
 
-    def get_dns_name(self, ip):
+    def get_dns_name(self, ip, ignore_error=False):
         result = "*"
         try:
             name = socket.gethostbyaddr(ip)
             result = name[0].replace(self.cf.domain, "")
         except Exception as e:
-            lg(type(e).__name__)
+            if ignore_error == False:
+                lg(type(e).__name__)
 
         return result
 
@@ -1174,7 +1175,6 @@ class Core:
     @method_logger
     def switch_ips_worker(self) -> None:
             lg("Started!")
-            # dns_name = self.get_dns_name(ip)
 
             self.cf.renew_all_switches += 1
             if (self.cf.renew_all_switches > self.cf.renew_all_switches_interval):
@@ -1226,13 +1226,12 @@ class Core:
                         match = tracking_pattern.search(line)
                         if match:
                             ip, mac, port = match.groups()
+                            dns_name = "*"
                             
                             if Config.call_dns == 1:
-                                dns_name = self.get_dns_name(ip)
-                                imsp = f"{ip}|{mac}|{hip}|{port}|{dns_name}"
-                            else:
-                                imsp = f"{ip}|{mac}|{hip}|{port}"
+                                dns_name = self.get_dns_name(ip, ignore_error=True)
                                 
+                            imsp = f"{ip}|{mac}|{hip}|{port}|{dns_name}"
                             ready_data[ip] = imsp
 
                     sistatus = connect.send_command("show interfaces status")
@@ -2171,16 +2170,26 @@ class Core:
     @method_logger
     def coreSearchSwitchesIPsDatabase(self):
         self.ter_cls()
-        col_widths = [4, 16, 18, 16, 22, 19, 19, 8]
-        headers = ["#", "IP Address", "MAC Address",
-                   "Switch IP", "Port", "Inserted", "Updated", "IP Age"]
+        col_widths = []
+        headers = []
+        
+        if Config.call_dns == 1:
+            col_widths = [4, 16, 18, 20, 16, 22, 19, 19, 8]
+            headers = ["#", "IP Address", "MAC Address", "DNS Name (domain)", "Switch IP", "Port", "Inserted", "Updated", "IP Age"]
+        else:
+            col_widths = [4, 16, 18, 16, 22, 19, 19, 8]
+            headers = ["#", "IP Address", "MAC Address", "Switch IP", "Port", "Inserted", "Updated", "IP Age"]
+            
         center_align_cols = {0, 7}
         sep_line = "+" + "+".join("-" * (w + 2) for w in col_widths) + "+"
         header_line = "|" + \
             "|".join(f" {h:^{w}} " for h, w in zip(headers, col_widths)) + "|"
 
         while True:
-            key = input("Insert a IP, MAC, Switch or 'e' for exit: ")
+            key = input("Insert a IP, MAC, Switch, Name or 'e' for exit: ")
+            if len(key) < 1:
+                continue
+            
             if key.lower() == "e":
                 break
 
@@ -2209,6 +2218,13 @@ class Core:
                     mac_address = list_data[1]
                     switch_ip = list_data[2]
                     port = list_data[3]
+                    
+                    try:
+                        dns_name = list_data[4]
+                        if dns_name == "*":
+                            dns_name = "--------"
+                    except Exception as e:
+                        dns_name = "--------"
 
                     diff_seconds = int(ld[3]) - int(ld[2])
                     if diff_seconds < 3600:
@@ -2222,6 +2238,7 @@ class Core:
                         f"{counter}",
                         f"{ip_address}",
                         f"{mac_address}",
+                        f"{dns_name}",
                         f"{switch_ip}",
                         f"{port}",
                         f"{self.cudt(int(ld[2]))}",
