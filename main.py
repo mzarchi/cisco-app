@@ -21,7 +21,7 @@ logging.getLogger("paramiko").setLevel(logging.CRITICAL)
 logging.getLogger("netmiko").setLevel(logging.CRITICAL)
 
 
-ctypes.windll.kernel32.SetConsoleTitleW("CiscoApp vG234-2612")
+ctypes.windll.kernel32.SetConsoleTitleW("CiscoApp vG240-2612")
 
 os.system("")
 
@@ -137,7 +137,7 @@ def get_menu_input():
             worker_status=worker_status
         )
         header_parts = header.splitlines()
-        
+
         if header_parts:
             for line in header_parts[:-1]:
                 if "Running" in line:
@@ -153,7 +153,8 @@ def get_menu_input():
                 else:
                     parts.append(("class:status", line + "\n"))
             parts.append(("class:header", header_parts[-1] + "  "))
-            parts.append(("class:hint", "(Use ↑/↓ to scroll, Enter to select)\n"))
+            parts.append(
+                ("class:hint", "(Use ↑/↓ to scroll, Enter to select)\n"))
 
         for i, (_, label) in enumerate(MENU_ITEMS):
             if i == selected_index:
@@ -198,7 +199,7 @@ def get_menu_input():
         mouse_support=False,
         erase_when_done=False,
     )
-    
+
     def refresh_status():
         while True:
             state_changed.wait()

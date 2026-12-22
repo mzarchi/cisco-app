@@ -61,7 +61,7 @@ else:
         elif ch.isdigit():
             return ch
         return None
-    
+
 RED_FILL = PatternFill("solid", fgColor="E53935")
 GREEN_FILL = PatternFill("solid", fgColor="43A047")
 WHITE_BOLD = Font(bold=True, color="FFFFFF", size=12)
@@ -103,7 +103,7 @@ class Core:
         dns_status = self.db.get_call_dns()[0][1]
         if int(dns_status) == 1:
             Config.call_dns = 1
-            
+
     def ping(self, ip):
         param = "-n" if platform.system().lower() == "windows" else "-c"
         command = ["ping", param, "1", ip]
@@ -228,7 +228,7 @@ class Core:
         print(Config.banner)
         message = f"Developer: github/mzarchi, Open-Source project\n"
         # G{CommitsCounts}-{YYMM}
-        message += "First-Commit: G0-2508, version: G234-2612\n"
+        message += "First-Commit: G0-2508, version: G240-2612\n"
         message += "Repository: https://github.com/mzarchi/cisco-app\n"
         message += "Me at Twitter, Telegram and Instagram: @mhzarchi\n"
         message += "I always live in the depths of the Internet ❤️"
@@ -505,7 +505,7 @@ class Core:
 
                                 input("\nPress any key to return ...")
                                 continue
-                            
+
                             case "3":
                                 self.ter_cls()
                                 ip_subnet = self.get_current_text(
@@ -575,7 +575,7 @@ class Core:
                                 c3_username = input(
                                     "Input username for remove: ")
                                 self.db.del_admin_data(en.encode(c3_username))
-                                
+
                 case "3":
                     data = self.db.get_app_variables()
                     new_value = input(
@@ -583,7 +583,7 @@ class Core:
                     if new_value != "e":
                         self.db.set_app_variables(new_value)
                         Config.interval_changed_flag = True
-                        
+
                 case "4":
                     dns_data = self.db.get_call_dns()
                     status = "Disable"
@@ -593,14 +593,14 @@ class Core:
                         status = "Enable"
                         status_change = "For disable insert \"0\": "
                         current_number = 1
-                    
+
                     print(f"Current status: {status}")
                     change_number = input(status_change)
                     if int(current_number) != int(change_number):
                         self.db.set_call_dns(change_number)
                     else:
                         print("No things chenged!")
-                    
+
                     input("Indert any key to exit ..")
                     self.ter_cls()
 
@@ -1174,152 +1174,154 @@ class Core:
 
     @method_logger
     def switch_ips_worker(self) -> None:
-            lg("Started!")
+        lg("Started!")
 
-            self.cf.renew_all_switches += 1
-            if (self.cf.renew_all_switches > self.cf.renew_all_switches_interval):
-                self.cf.renew_all_switches = 1
-                self.scan_network()
+        self.cf.renew_all_switches += 1
+        if (self.cf.renew_all_switches > self.cf.renew_all_switches_interval):
+            self.cf.renew_all_switches = 1
+            self.scan_network()
 
-            connect_failed = 0
-            ready_data = {}
-            sw_statuse = {}
-            switch_ips = self.cf.all_switches.copy()
+        connect_failed = 0
+        ready_data = {}
+        sw_statuse = {}
+        switch_ips = self.cf.all_switches.copy()
 
-            dt = self.get_datetime()
-            date_time = str(dt['unix'])
-            traffic_datetime = dt.get('psc', dt['dati'])
-            active_states = {"ACTIVE", "Active", "active",
-                            "REACHABLE", "Reachable", "reachable"}
-            tracking_pattern = re.compile(
-                r"(\d+\.\d+\.\d+\.\d+)"
-                r".*?"
-                r"([0-9A-Fa-f]{4}(?:\.[0-9A-Fa-f]{4}){2})"
-                r".*?"
-                r"(\S*\/\S*)"
-            )
+        dt = self.get_datetime()
+        date_time = str(dt['unix'])
+        traffic_datetime = dt.get('psc', dt['dati'])
+        active_states = {"ACTIVE", "Active", "active",
+                         "REACHABLE", "Reachable", "reachable"}
+        tracking_pattern = re.compile(
+            r"(\d+\.\d+\.\d+\.\d+)"
+            r".*?"
+            r"([0-9A-Fa-f]{4}(?:\.[0-9A-Fa-f]{4}){2})"
+            r".*?"
+            r"(\S*\/\S*)"
+        )
 
-            for hip in switch_ips:
-                connect = None
-                try:
-                    connect = self.__cnt(hip)
-                    if connect is None:
-                        connect_failed += 1
-                        if connect_failed == 3:
-                            break
+        for hip in switch_ips:
+            connect = None
+            try:
+                connect = self.__cnt(hip)
+                if connect is None:
+                    connect_failed += 1
+                    if connect_failed == 3:
+                        break
+                    continue
+
+                connect_failed = 0
+                sw_statuse[hip] = {
+                    "tmp": self.__get_switch_temp(hip),
+                    "cpu": self.__get_switch_cpu(hip),
+                    "ram": self.__get_switch_ram(hip),
+                }
+
+                sidta = connect.send_command("show ip device tracking all")
+                if not sidta or "%" in sidta:
+                    sidta = connect.send_command(
+                        "show device-tracking database")
+
+                for line in sidta.splitlines():
+                    if not any(state in line.split() for state in active_states):
                         continue
+                    match = tracking_pattern.search(line)
+                    if match:
+                        ip, mac, port = match.groups()
+                        dns_name = "*"
 
-                    connect_failed = 0
-                    sw_statuse[hip] = {
-                        "tmp": self.__get_switch_temp(hip),
-                        "cpu": self.__get_switch_cpu(hip),
-                        "ram": self.__get_switch_ram(hip),
+                        if Config.call_dns == 1:
+                            dns_name = self.get_dns_name(ip, ignore_error=True)
+
+                        imsp = f"{ip}|{mac}|{hip}|{port}|{dns_name}"
+                        ready_data[ip] = imsp
+
+                sistatus = connect.send_command("show interfaces status")
+                status_dict = self.parse_interfaces_status(sistatus)
+                sisummary = connect.send_command("show interfaces summary")
+                summary_dict = self.parse_interfaces_summary(sisummary)
+                tracking_dict = self.parse_ip_device_tracking(sidta)
+                all_ports = (set(status_dict) | set(
+                    summary_dict) | set(tracking_dict))
+                result = {}
+                for port in all_ports:
+                    entry = {
+                        'unix': dt['unix'],
+                        'datetime': traffic_datetime,
+                        'vlan': 0,
+                        'ip': "-",
+                        'mac': "-",
+                        'type': "Unknown",
+                        'send': 0.0,
+                        'receive': 0.0,
+                        'status': None,
+                        'speed': None,
+                        'ip_count': None,
+                        'state': None,
+                        'source': None,
+                        'rxb_raw': None,
+                        'txb_raw': None,
+                        'vlan_str': None,
                     }
 
-                    sidta = connect.send_command("show ip device tracking all")
-                    if not sidta or "%" in sidta:
-                        sidta = connect.send_command("show device-tracking database")
+                    if port in status_dict:
+                        status = status_dict[port]
+                        entry['vlan'] = status['vlan_int']
+                        entry['type'] = status['type']
+                        entry['status'] = status['status']
+                        entry['speed'] = status['speed']
+                        entry['vlan_str'] = status['vlan_str']
 
-                    for line in sidta.splitlines():
-                        if not any(state in line.split() for state in active_states):
-                            continue
-                        match = tracking_pattern.search(line)
-                        if match:
-                            ip, mac, port = match.groups()
-                            dns_name = "*"
-                            
-                            if Config.call_dns == 1:
-                                dns_name = self.get_dns_name(ip, ignore_error=True)
-                                
-                            imsp = f"{ip}|{mac}|{hip}|{port}|{dns_name}"
-                            ready_data[ip] = imsp
+                    if port in summary_dict:
+                        traffic = summary_dict[port]
+                        rxb = traffic['RXBS']
+                        txb = traffic['TXBS']
+                        entry['rxb_raw'] = rxb
+                        entry['txb_raw'] = txb
+                        entry['receive'] = self.convertBitToKilobyte(rxb)
+                        entry['send'] = self.convertBitToKilobyte(txb)
 
-                    sistatus = connect.send_command("show interfaces status")
-                    status_dict = self.parse_interfaces_status(sistatus)
-                    sisummary = connect.send_command("show interfaces summary")
-                    summary_dict = self.parse_interfaces_summary(sisummary)
-                    tracking_dict = self.parse_ip_device_tracking(sidta)
-                    all_ports = (set(status_dict) | set(summary_dict) | set(tracking_dict))
-                    result = {}
-                    for port in all_ports:
-                        entry = {
-                            'unix': dt['unix'],
-                            'datetime': traffic_datetime,
-                            'vlan': 0,
-                            'ip': "-",
-                            'mac': "-",
-                            'type': "Unknown",
-                            'send': 0.0,
-                            'receive': 0.0,
-                            'status': None,
-                            'speed': None,
-                            'ip_count': None,
-                            'state': None,
-                            'source': None,
-                            'rxb_raw': None,
-                            'txb_raw': None,
-                            'vlan_str': None,
-                        }
+                    if port in tracking_dict:
+                        entries = tracking_dict[port]
+                        ips_list = [item['IP'] for item in entries]
+                        macs_list = [item['MAC'] for item in entries]
+                        states_list = [item['State'] for item in entries]
+                        sources_list = [item['Source'] for item in entries]
 
-                        if port in status_dict:
-                            status = status_dict[port]
-                            entry['vlan'] = status['vlan_int']
-                            entry['type'] = status['type']
-                            entry['status'] = status['status']
-                            entry['speed'] = status['speed']
-                            entry['vlan_str'] = status['vlan_str']
+                        if len(entries) == 1:
+                            entry['ip'] = ips_list[0]
+                            entry['mac'] = macs_list[0]
+                        else:
+                            entry['ip'] = json.dumps(
+                                ips_list, ensure_ascii=False)
+                            entry['mac'] = json.dumps(
+                                macs_list, ensure_ascii=False)
 
-                        if port in summary_dict:
-                            traffic = summary_dict[port]
-                            rxb = traffic['RXBS']
-                            txb = traffic['TXBS']
-                            entry['rxb_raw'] = rxb
-                            entry['txb_raw'] = txb
-                            entry['receive'] = self.convertBitToKilobyte(rxb)
-                            entry['send'] = self.convertBitToKilobyte(txb)
+                        entry['ip_count'] = len(entries)
+                        entry['state'] = ",".join(set(states_list))
+                        entry['source'] = ",".join(set(sources_list))
 
-                        if port in tracking_dict:
-                            entries = tracking_dict[port]
-                            ips_list = [item['IP'] for item in entries]
-                            macs_list = [item['MAC'] for item in entries]
-                            states_list = [item['State'] for item in entries]
-                            sources_list = [item['Source'] for item in entries]
+                        if entry['type'] == "Unknown":
+                            entry['type'] = "Access"
+                            if entry['vlan'] == 0:
+                                entry['vlan'] = int(entries[0]['VLAN'])
 
-                            if len(entries) == 1:
-                                entry['ip'] = ips_list[0]
-                                entry['mac'] = macs_list[0]
-                            else:
-                                entry['ip'] = json.dumps(
-                                    ips_list, ensure_ascii=False)
-                                entry['mac'] = json.dumps(
-                                    macs_list, ensure_ascii=False)
+                    result[port] = entry
 
-                            entry['ip_count'] = len(entries)
-                            entry['state'] = ",".join(set(states_list))
-                            entry['source'] = ",".join(set(sources_list))
+                if result:
+                    try:
+                        self.db.insert_sw_traffics(hip, result)
+                        # lg(f"ip: {hip}, ports: {len(result)}")
+                    except Exception as db_err:
+                        lg(f"{type(db_err).__name__} - {db_err}")
+                else:
+                    lg(f"[{hip}] SKIPPED: empty traffic result.")
+            except Exception as e:
+                lg(f"IP: {hip}, {type(e).__name__}: {e}")
+                if hip == switch_ips[-1]:
+                    break
 
-                            if entry['type'] == "Unknown":
-                                entry['type'] = "Access"
-                                if entry['vlan'] == 0:
-                                    entry['vlan'] = int(entries[0]['VLAN'])
+        self.db.insert_ipdata(ready_data, sw_statuse, date_time, dt['dati'])
 
-                        result[port] = entry
-
-                    if result:
-                        try:
-                            self.db.insert_sw_traffics(hip, result)
-                            # lg(f"ip: {hip}, ports: {len(result)}")
-                        except Exception as db_err:
-                            lg(f"{type(db_err).__name__} - {db_err}")
-                    else:
-                        lg(f"[{hip}] SKIPPED: empty traffic result.")
-                except Exception as e:
-                    lg(f"IP: {hip}, {type(e).__name__}: {e}")
-                    if hip == switch_ips[-1]:
-                        break
-            
-            self.db.insert_ipdata(ready_data, sw_statuse, date_time, dt['dati'])
-            
     @method_logger
     def case_access_list_manager(self) -> None:
         self.ter_cls()
@@ -2172,14 +2174,16 @@ class Core:
         self.ter_cls()
         col_widths = []
         headers = []
-        
+
         if Config.call_dns == 1:
             col_widths = [4, 16, 18, 20, 16, 22, 19, 19, 8]
-            headers = ["#", "IP Address", "MAC Address", "DNS Name (domain)", "Switch IP", "Port", "Inserted", "Updated", "IP Age"]
+            headers = ["#", "IP Address", "MAC Address",
+                       "DNS Name (domain)", "Switch IP", "Port", "Inserted", "Updated", "IP Age"]
         else:
             col_widths = [4, 16, 18, 16, 22, 19, 19, 8]
-            headers = ["#", "IP Address", "MAC Address", "Switch IP", "Port", "Inserted", "Updated", "IP Age"]
-            
+            headers = ["#", "IP Address", "MAC Address",
+                       "Switch IP", "Port", "Inserted", "Updated", "IP Age"]
+
         center_align_cols = {0, 7}
         sep_line = "+" + "+".join("-" * (w + 2) for w in col_widths) + "+"
         header_line = "|" + \
@@ -2189,7 +2193,7 @@ class Core:
             key = input("Insert a IP, MAC, Switch, Name or 'e' for exit: ")
             if len(key) < 1:
                 continue
-            
+
             if key.lower() == "e":
                 break
 
@@ -2218,7 +2222,7 @@ class Core:
                     mac_address = list_data[1]
                     switch_ip = list_data[2]
                     port = list_data[3]
-                    
+
                     try:
                         dns_name = list_data[4]
                         if dns_name == "*":
@@ -2290,7 +2294,7 @@ class Core:
                 except Exception as e:
                     lg(type(e).__name__)
                     print(f"Error executing query: {e}\n")
-    
+
     def _build_table(self, headers, rows):
         widths = [len(h) for h in headers]
         for row in rows:
@@ -2302,13 +2306,15 @@ class Core:
 
         lines = []
         lines.append(sep)
-        lines.append("|" + "|".join(f" {h:<{widths[i]}} " for i, h in enumerate(headers)) + "|")
+        lines.append(
+            "|" + "|".join(f" {h:<{widths[i]}} " for i, h in enumerate(headers)) + "|")
         lines.append(sep)
         for row in rows:
-            lines.append("|" + "|".join(f" {str(row[i]):<{widths[i]}} " for i in range(len(headers))) + "|")
+            lines.append(
+                "|" + "|".join(f" {str(row[i]):<{widths[i]}} " for i in range(len(headers))) + "|")
             lines.append(row_sep)
         return "\n".join(lines)
-    
+
     def _switch_detail_menu(self, switch_item):
         name, ip, last_seen = switch_item
 
@@ -2332,7 +2338,8 @@ class Core:
         # --- DNS name ---
         dns_name = "-"
         try:
-            dns_cfg = obj.send_command("show running-config | include domain name")
+            dns_cfg = obj.send_command(
+                "show running-config | include domain name")
             for line in dns_cfg.splitlines():
                 parts = line.split()
                 if len(parts) >= 4 and parts[0] == "ip" and parts[1] == "domain" and parts[2] == "name":
@@ -2389,7 +2396,8 @@ class Core:
                     continue
                 name_col = " ".join(parts[1:status_idx])
                 status = parts[status_idx]
-                vlan = parts[status_idx + 1] if len(parts) > status_idx + 1 else "-"
+                vlan = parts[status_idx +
+                             1] if len(parts) > status_idx + 1 else "-"
                 ips = ip_map.get(port, "-")
                 mac = mac_map.get(port, "-")
                 rows.append((port, name_col, status, vlan, ips, mac, dns_name))
@@ -2399,8 +2407,7 @@ class Core:
 
         print("\nPress any key to go back...")
         _get_key()
-                
-            
+
     @method_logger
     def switch_managments(self):
         self.ter_cls()
@@ -2433,7 +2440,8 @@ class Core:
                 else:
                     created = None
                     used = None
-                print(f"{i:<2}. {ip:<15} : {item[0]:<30} | create: {str(created):<19} | used: {str(used):<19}")
+                print(
+                    f"{i:<2}. {ip:<15} : {item[0]:<30} | create: {str(created):<19} | used: {str(used):<19}")
 
             print(f"\n--- Page {page + 1}/{total_pages} ---")
 
