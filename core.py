@@ -228,7 +228,7 @@ class Core:
         print(Config.banner)
         message = f"Developer: github/mzarchi, Open-Source project\n"
         # G{CommitsCounts}-{YYMM}
-        message += "First-Commit: G0-2508, version: G240-2612\n"
+        message += "First-Commit: G0-2508, version: G242-2612\n"
         message += "Repository: https://github.com/mzarchi/cisco-app\n"
         message += "Me at Twitter, Telegram and Instagram: @mhzarchi\n"
         message += "I always live in the depths of the Internet ❤️"
@@ -729,9 +729,9 @@ class Core:
                     if status_dict[j]["status"] == "connected":
                         connect += 1
 
-                #full = len(status_dict)
-                #ncnt = full - connect
-                #ports_status = f"{connect}/{ncnt}/{full}"
+                # full = len(status_dict)
+                # ncnt = full - connect
+                # ports_status = f"{connect}/{ncnt}/{full}"
                 ports_status = f"{connect}"
 
                 data = {
