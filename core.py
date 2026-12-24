@@ -729,9 +729,10 @@ class Core:
                     if status_dict[j]["status"] == "connected":
                         connect += 1
 
-                full = len(status_dict)
-                ncnt = full - connect
-                ports_status = f"{connect}/{ncnt}/{full}"
+                #full = len(status_dict)
+                #ncnt = full - connect
+                #ports_status = f"{connect}/{ncnt}/{full}"
+                ports_status = f"{connect}"
 
                 data = {
                     'ip': ip,
@@ -761,7 +762,7 @@ class Core:
                 uptime_line_console = (
                     f"Hostname: {self.cf.hostname:<30} "
                     f"Model: {model:<20} "
-                    f"cnt/ncnt/full {ports_status:<10} "
+                    f"cnt-ports; {ports_status:<5} "
                     f"Mac-Address: {sw_mac:<20} "
                     f"Uptime: {days:<4} d, {hours:<2} h, {minutes:<2} m, "
                     f"Action: {update_msg}"
