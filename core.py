@@ -579,7 +579,7 @@ class Core:
                 case "3":
                     data = self.db.get_app_variables()
                     new_value = input(
-                        f"Enter a switch_ips_worker interval (current:{data[1]}s, e:exit): ")
+                        f"Enter a switch_ips_worker interval (current:{data[2]}s, e:exit): ")
                     if new_value != "e":
                         self.db.set_app_variables(new_value)
                         Config.interval_changed_flag = True
@@ -597,6 +597,7 @@ class Core:
                     print(f"Current status: {status}")
                     change_number = input(status_change)
                     if int(current_number) != int(change_number):
+                        Config.call_dns = int(change_number)
                         self.db.set_call_dns(change_number)
                     else:
                         print("No things chenged!")
@@ -2239,17 +2240,30 @@ class Core:
                     else:
                         ip_age = f"{diff_seconds // 86400} d"
 
-                    row = [
-                        f"{counter}",
-                        f"{ip_address}",
-                        f"{mac_address}",
-                        f"{dns_name}",
-                        f"{switch_ip}",
-                        f"{port}",
-                        f"{self.cudt(int(ld[2]))}",
-                        f"{self.cudt(int(ld[3]))}",
-                        f"{ip_age}",
-                    ]
+                    if Config.call_dns == 1:
+                        row = [
+                            f"{counter}",
+                            f"{ip_address}",
+                            f"{mac_address}",
+                            f"{dns_name}",
+                            f"{switch_ip}",
+                            f"{port}",
+                            f"{self.cudt(int(ld[2]))}",
+                            f"{self.cudt(int(ld[3]))}",
+                            f"{ip_age}",
+                        ]
+                    else:
+                        row = [
+                            f"{counter}",
+                            f"{ip_address}",
+                            f"{mac_address}",
+                            f"{switch_ip}",
+                            f"{port}",
+                            f"{self.cudt(int(ld[2]))}",
+                            f"{self.cudt(int(ld[3]))}",
+                            f"{ip_age}",
+                        ]
+                        
 
                     aligned_cells = []
                     for i, (val, w) in enumerate(zip(row, col_widths)):

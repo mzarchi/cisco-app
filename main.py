@@ -221,7 +221,7 @@ db = Database()
 cr = Core()
 
 interval_row = db.get_app_variables()
-switch_ips_worker_interval = interval_row[1] if interval_row else "240"
+switch_ips_worker_interval = interval_row[2] if interval_row else "240"
 
 cr.show_banner()
 
