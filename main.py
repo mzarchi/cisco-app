@@ -21,7 +21,7 @@ logging.getLogger("paramiko").setLevel(logging.CRITICAL)
 logging.getLogger("netmiko").setLevel(logging.CRITICAL)
 
 
-ctypes.windll.kernel32.SetConsoleTitleW("CiscoApp vG242-2612")
+ctypes.windll.kernel32.SetConsoleTitleW("CiscoApp vG244-2612")
 
 os.system("")
 

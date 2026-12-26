@@ -228,7 +228,7 @@ class Core:
         print(Config.banner)
         message = f"Developer: github/mzarchi, Open-Source project\n"
         # G{CommitsCounts}-{YYMM}
-        message += "First-Commit: G0-2508, version: G242-2612\n"
+        message += "First-Commit: G0-2508, version: G244-2612\n"
         message += "Repository: https://github.com/mzarchi/cisco-app\n"
         message += "Me at Twitter, Telegram and Instagram: @mhzarchi\n"
         message += "I always live in the depths of the Internet ❤️"
@@ -2263,7 +2263,6 @@ class Core:
                             f"{self.cudt(int(ld[3]))}",
                             f"{ip_age}",
                         ]
-                        
 
                     aligned_cells = []
                     for i, (val, w) in enumerate(zip(row, col_widths)):
