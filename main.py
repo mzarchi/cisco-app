@@ -1,3 +1,20 @@
+import sys
+import traceback
+
+
+def _show_error_and_wait(exc_type, exc, tb):
+    traceback.print_exception(exc_type, exc, tb)
+    print("\nAn error occurred. Press any key to exit...")
+    try:
+        import msvcrt
+        msvcrt.getch()
+    except ImportError:
+        input()
+    sys.exit(1)
+
+
+sys.excepthook = _show_error_and_wait
+
 import time
 import threading
 import os
