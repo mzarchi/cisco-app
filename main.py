@@ -240,6 +240,17 @@ cr = Core()
 interval_row = db.get_app_variables()
 switch_ips_worker_interval = interval_row[2] if interval_row else "240"
 
+def sort_menu_by_usage():
+    usage = db.get_menu_usage()
+    exit_items = [item for item in cr.MENU_ITEMS if item[0] == "e"]
+    other_items = [item for item in cr.MENU_ITEMS if item[0] != "e"]
+    other_items.sort(key=lambda item: -usage.get(item[0], 0))
+    cr.MENU_ITEMS = other_items + exit_items
+
+
+db.init_menu_sorting([key for key, _ in cr.MENU_ITEMS])
+sort_menu_by_usage()
+
 cr.show_banner()
 
 time.sleep(2)
@@ -282,6 +293,8 @@ while True:
     try:
         switch = get_menu_input()
         switch = switch.lower()
+        if switch != "e":
+            db.increment_menu_usage(switch)
 
         match switch:
             case "0":

@@ -570,3 +570,41 @@ class Database:
 
         except Exception as e:
             lg(f"{type(e).__name__} - {e}")
+
+    def init_menu_sorting(self, keys):
+        try:
+            if not self.db_open:
+                self.__open()
+            self.cursor.execute("""
+                                CREATE TABLE IF NOT EXISTS menu_sorting (
+                                    menu_key TEXT PRIMARY KEY,
+                                    usage_count INTEGER NOT NULL DEFAULT 0)
+                                """)
+            self.cursor.executemany(
+                "INSERT OR IGNORE INTO menu_sorting (menu_key, usage_count) VALUES (?, 0)",
+                [(key,) for key in keys])
+            self.__close()
+        except Exception as e:
+            lg(f"{type(e).__name__} - {e}")
+
+    def increment_menu_usage(self, key):
+        try:
+            if not self.db_open:
+                self.__open()
+            self.cursor.execute(
+                "UPDATE menu_sorting SET usage_count = usage_count + 1 WHERE menu_key = ?", (key,))
+            self.__close()
+        except Exception as e:
+            lg(f"{type(e).__name__} - {e}")
+
+    def get_menu_usage(self):
+        try:
+            if not self.db_open:
+                self.__open()
+            self.cursor.execute("SELECT menu_key, usage_count FROM menu_sorting")
+            rows = self.cursor.fetchall()
+            self.__close()
+            return dict(rows)
+        except Exception as e:
+            lg(f"{type(e).__name__} - {e}")
+            return {}
