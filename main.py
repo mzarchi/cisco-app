@@ -1,3 +1,19 @@
+from prompt_toolkit.styles import Style
+from prompt_toolkit.layout.controls import FormattedTextControl
+from prompt_toolkit.layout.containers import Window
+from prompt_toolkit.layout import Layout
+from prompt_toolkit.key_binding import KeyBindings
+from prompt_toolkit import Application
+import logging
+from config import Config
+from database import Database
+from core import Core
+from PeriodicWorker import PeriodicWorker
+from datetime import datetime
+import ctypes
+import os
+import threading
+import time
 import sys
 import traceback
 
@@ -15,30 +31,12 @@ def _show_error_and_wait(exc_type, exc, tb):
 
 sys.excepthook = _show_error_and_wait
 
-import time
-import threading
-import os
-import ctypes
-from datetime import datetime
-from PeriodicWorker import PeriodicWorker
-from core import Core
-from database import Database
-from config import Config
-import logging
-
-from prompt_toolkit import Application
-from prompt_toolkit.key_binding import KeyBindings
-from prompt_toolkit.layout import Layout
-from prompt_toolkit.layout.containers import Window
-from prompt_toolkit.layout.controls import FormattedTextControl
-from prompt_toolkit.styles import Style
-
 
 logging.getLogger("paramiko").setLevel(logging.CRITICAL)
 logging.getLogger("netmiko").setLevel(logging.CRITICAL)
 
 
-ctypes.windll.kernel32.SetConsoleTitleW("CiscoApp vG244-2612")
+ctypes.windll.kernel32.SetConsoleTitleW("CiscoApp vG248-2612")
 
 os.system("")
 
@@ -239,6 +237,7 @@ cr = Core()
 
 interval_row = db.get_app_variables()
 switch_ips_worker_interval = interval_row[2] if interval_row else "240"
+
 
 def sort_menu_by_usage():
     usage = db.get_menu_usage()
